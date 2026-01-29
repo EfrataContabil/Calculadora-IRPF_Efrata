@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora IRPF 2026 - EFRATA CONTABILIDADE</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --primary: #1e3a8a; --secondary: #d4af37; --bg: #f4f4f9; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); padding: 20px; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border-top: 10px solid var(--primary); }
+        header { text-align: center; border-bottom: 2px solid #eee; margin-bottom: 30px; padding-bottom: 15px; }
+        header h1 { color: var(--primary); margin: 0; font-size: 28px; letter-spacing: 1px; }
+        header p { color: var(--secondary); font-weight: bold; margin: 5px 0; text-transform: uppercase; }
+        .input-section { background: #f8fafc; padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #e2e8f0; }
+        label { display: block; font-weight: bold; color: var(--primary); margin-bottom: 10px; }
+        input { width: 100%; padding: 15px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 18px; box-sizing: border-box; }
+        .btn-group { display: flex; gap: 12px; margin-bottom: 30px; }
+        button { flex: 1; padding: 15px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; text-transform: uppercase; transition: 0.3s; }
+        .btn-calc { background: var(--primary); color: white; }
+        .btn-pdf { background: #be123c; color: white; }
+        .btn-excel { background: #15803d; color: white; }
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: var(--primary); color: white; padding: 15px; text-align: left; border: 1px solid #ddd; }
+        td { padding: 15px; border: 1px solid #ddd; font-size: 15px; }
+        .highlight-row { background: #f0f9ff; font-weight: bold; }
+        .economy-row { background: #f0fdf4; color: #166534; font-weight: bold; font-size: 18px; }
+        .memory-box { margin-top: 30px; padding: 25px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; color: #92400e; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>EFRATA CONTABILIDADE</h1>
+        <p>Simulador Oficial: Reforma da Renda (Lei nº 15.270/2025)</p>
+    </header>
+
+    <div class="input-section">
+        <label>Informe o Salário Bruto / Pró-Labore (R$)</label>
+        <input type="number" id="salario" value="6000" step="0.01">
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-calc" onclick="calcular()">Calcular Impacto</button>
+        <button class="btn-pdf" onclick="exportarPDF()">Gerar Relatório PDF</button>
+        <button class="btn-excel" onclick="exportarExcel()">Exportar para Excel</button>
+    </div>
+
+    <div id="resultadoArea" style="display:none;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Item de Apuração</th>
+                    <th>Cenário Atual (2025)</th>
+                    <th>Com a Reforma (2026)</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaCorpo"></tbody>
+        </table>
+
+        <div class="memory-box" id="memoriaCalculo"></div>
+    </div>
+</div>
+
+<script>
+    let dados = {};
+
+    function calcularIRPFBase(base) {
+        // Tabela Progressiva válida após Maio/2025
+        if (base <= 2428.80) return 0;
+        if (base <= 2826.65) return (base * 0.075) - 182.16;
+        if (base <= 3751.05) return (base * 0.15) - 394.16;
+        if (base <= 4664.68) return (base * 0.225) - 675.49;
+        return (base * 0.275) - 908.73;
+    }
+
+    function calcular() {
+        const bruto = parseFloat(document.getElementById('salario').value);
+        if (!bruto) return;
+
+        // 1. INSS (11%)
+        const inss = bruto * 0.11;
+        const baseIR = bruto - inss;
+
+        // 2. IR Bruto (Tabela Progressiva 2025)
+        const irBruto = calcularIRPFBase(baseIR);
+
+        // 3. Redução Nova Lei nº 15.270/2025 (A partir de Jan/2026)
+        let redutor = 0;
+        let explicacaoRedutor = "";
+
+        if (bruto <= 5000) {
+            redutor = irBruto; // Redução de até R$ 312,89 para zerar o imposto
+            explicacaoRedutor = "Isenção Total (Rendimentos até R$ 5.000,00)";
+        } else if (bruto <= 7350) {
+            redutor = 978.62 - (0.133145 * bruto);
+            explicacaoRedutor = `Redução Linear: 978,62 – (0,133145 × ${bruto})`;
+        } else {
+            redutor = 0;
+            explicacaoRedutor = "Sem redução (Rendimentos acima de R$ 7.350,00)";
+        }
+
+        const irFinal2025 = irBruto;
+        const irFinal2026 = Math.max(0, irBruto - redutor);
+        const economiaMensal = irFinal2025 - irFinal2026;
+        const economiaAnual = economiaMensal * 12;
+
+        dados = { bruto, inss, baseIR, irBruto, redutor, irFinal2025, irFinal2026, economiaMensal, economiaAnual, explicacaoRedutor };
+
+        document.getElementById('resultadoArea').style.display = 'block';
+        document.getElementById('tabelaCorpo').innerHTML = `
+            <tr><td>Salário Bruto / Pró-Labore</td><td>R$ ${bruto.toFixed(2)}</td><td>R$ ${bruto.toFixed(2)}</td></tr>
+            <tr><td>INSS Descontado (11%)</td><td>R$ ${inss.toFixed(2)}</td><td>R$ ${inss.toFixed(2)}</td></tr>
+            <tr><td>Base de Cálculo IRPF</td><td>R$ ${baseIR.toFixed(2)}</td><td>R$ ${baseIR.toFixed(2)}</td></tr>
+            <tr><td>IR s/ Tabela Progressiva</td><td>R$ ${irBruto.toFixed(2)}</td><td>R$ ${irBruto.toFixed(2)}</td></tr>
+            <tr style="color: #b45309"><td>Redução Lei nº 15.270/2025</td><td>Não se aplica</td><td>- R$ ${redutor.toFixed(2)}</td></tr>
+            <tr class="highlight-row"><td>IR Final Retido</td><td>R$ ${irFinal2025.toFixed(2)}</td><td>R$ ${irFinal2026.toFixed(2)}</td></tr>
+            <tr class="highlight-row"><td>Pró-Labore Líquido</td><td>R$ ${(bruto - inss - irFinal2025).toFixed(2)}</td><td>R$ ${(bruto - inss - irFinal2026).toFixed(2)}</td></tr>
+            <tr class="economy-row"><td>Economia Mensal</td><td>-</td><td>R$ ${economiaMensal.toFixed(2)}</td></tr>
+            <tr class="economy-row"><td>Economia Anual</td><td>-</td><td>R$ ${economiaAnual.toFixed(2)}</td></tr>
+        `;
+
+        document.getElementById('memoriaCalculo').innerHTML = `
+            <strong>MEMÓRIA DE CÁLCULO (EFRATA - LEI Nº 15.270/2025):</strong><br>
+            • <strong>Base IRPF:</strong> R$ ${bruto.toFixed(2)} - R$ ${inss.toFixed(2)} (INSS) = R$ ${baseIR.toFixed(2)}.<br>
+            • <strong>Imposto s/ Tabela:</strong> Aplicação da tabela progressiva (Dedução R$ 908,73) = R$ ${irBruto.toFixed(2)}.<br>
+            • <strong>Redutor 2026:</strong> ${explicacaoRedutor} = R$ ${redutor.toFixed(2)}.<br>
+            • <strong>Cálculo Final:</strong> R$ ${irBruto.toFixed(2)} - R$ ${redutor.toFixed(2)} = <strong>R$ ${irFinal2026.toFixed(2)}</strong>.
+        `;
+    }
+
+    function exportarExcel() {
+        if (!dados.bruto) return;
+        let csv = "Item;Cenario 2025;Cenario 2026\n";
+        csv += `Salario Bruto;${dados.bruto.toFixed(2)};${dados.bruto.toFixed(2)}\n`;
+        csv += `INSS;${dados.inss.toFixed(2)};${dados.inss.toFixed(2)}\n`;
+        csv += `Base IRPF;${dados.baseIR.toFixed(2)};${dados.baseIR.toFixed(2)}\n`;
+        csv += `IR s/ Tabela;${dados.irBruto.toFixed(2)};${dados.irBruto.toFixed(2)}\n`;
+        csv += `Reducao Lei 2025;0;${dados.redutor.toFixed(2)}\n`;
+        csv += `IR Final;${dados.irFinal2025.toFixed(2)};${dados.irFinal2026.toFixed(2)}\n`;
+        csv += `Economia Mensal;0;${dados.economiaMensal.toFixed(2)}\n`;
+        
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "Simulacao_Efrata_2026.csv";
+        link.click();
+    }
+
+    function exportarPDF() {
+        if (!dados.bruto) return;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(18); doc.setTextColor(30, 58, 138);
+        doc.text("EFRATA CONTABILIDADE", 105, 20, { align: "center" });
+        doc.autoTable({
+            startY: 40,
+            head: [['Descrição', 'Cenário 2025', 'Cenário 2026']],
+            body: [
+                ['Salário Bruto', `R$ ${dados.bruto.toFixed(2)}`, `R$ ${dados.bruto.toFixed(2)}`],
+                ['INSS (11%)', `R$ ${dados.inss.toFixed(2)}`, `R$ ${dados.inss.toFixed(2)}`],
+                ['Base de Cálculo', `R$ ${dados.baseIR.toFixed(2)}`, `R$ ${dados.baseIR.toFixed(2)}`],
+                ['IR s/ Tabela', `R$ ${dados.irBruto.toFixed(2)}`, `R$ ${dados.irBruto.toFixed(2)}`],
+                ['Redução Lei 15.270', '-', `R$ ${dados.redutor.toFixed(2)}`],
+                ['IR Final Retido', `R$ ${dados.irFinal2025.toFixed(2)}`, `R$ ${dados.irFinal2026.toFixed(2)}`],
+                ['Economia Mensal', '-', `R$ ${dados.economiaMensal.toFixed(2)}`]
+            ],
+            theme: 'grid',
+            headStyles: { fillColor: [30, 58, 138] }
+        });
+        doc.text("Memória de Cálculo:", 14, doc.lastAutoTable.finalY + 15);
+        doc.setFontSize(10);
+        doc.text(document.getElementById('memoriaCalculo').innerText, 14, doc.lastAutoTable.finalY + 25);
+        doc.save(`Simulacao_Efrata_${dados.bruto}.pdf`);
+    }
+</script>
+</body>
+</html>
